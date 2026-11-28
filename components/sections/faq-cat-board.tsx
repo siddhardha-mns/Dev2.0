@@ -12,24 +12,27 @@ export default function FaqCatBoard() {
     if (!svg) return;
     const removeCats = installFaqCatAnimation(svg);
 
-    // Easter egg: tap the floor cat three times and koi swim out from under it.
-    const floorCat = svg.querySelector<SVGElement>("#floor-cat-hitbox");
+    // Easter egg: tap the floor cat or its yarn ball three times and koi swim out of the yarn.
+    const targets = ["#floor-cat-hitbox", "#yarn-hitbox"]
+      .map((id) => svg.querySelector<SVGElement>(id))
+      .filter((el): el is SVGElement => el !== null);
+    const yarn = svg.querySelector<SVGElement>("#yarn-hitbox");
     let taps: number[] = [];
-    const onFloorCatTap = () => {
+    const onTap = () => {
       const now = performance.now();
       taps = taps.filter((at) => now - at < 1600);
       taps.push(now);
-      if (taps.length < 3 || !floorCat) return;
+      if (taps.length < 3 || !yarn) return;
       taps = [];
-      const box = floorCat.getBoundingClientRect();
-      const origin = { x: box.left + box.width * 0.4, y: box.top + box.height * 0.55 };
+      const box = yarn.getBoundingClientRect();
+      const origin = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       void import("@/components/ui/koi-pond").then((m) => m.triggerKoiPond("cat", origin)).catch(() => {});
     };
-    floorCat?.addEventListener("click", onFloorCatTap);
+    targets.forEach((el) => el.addEventListener("click", onTap));
 
     return () => {
       removeCats();
-      floorCat?.removeEventListener("click", onFloorCatTap);
+      targets.forEach((el) => el.removeEventListener("click", onTap));
     };
   }, []);
 

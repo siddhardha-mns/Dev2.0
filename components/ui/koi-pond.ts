@@ -1,7 +1,7 @@
 /**
  * Koi pond easter egg: a small school of top-down koi made of glyph cells.
  *
- * - Tap the FAQ floor cat three times: ripples open where it lies and eight koi swim out.
+ * - Tap the FAQ floor cat (or its yarn ball) three times: ripples open at the yarn ball and twelve koi swim out of it.
  *   They swirl around a slowly drifting pond centre, wander, rest and surge, keep their spacing,
  *   and give way to the whale shark (via the shared creature stage). Click a koi and it darts
  *   off; the rest startle and follow it out. Left alone, they leave on their own after a while.
@@ -15,7 +15,9 @@
  */
 import { forEachObstacle } from "@/components/ui/creature-stage";
 
-export type KoiVariety = "kohaku" | "tancho" | "sanke" | "showa" | "ogon" | "orenji" | "asagi" | "benigoi";
+export type KoiVariety =
+  | "kohaku" | "tancho" | "sanke" | "showa" | "ogon" | "orenji" | "asagi" | "benigoi"
+  | "yamabuki" | "hiutsuri" | "kujaku";
 
 export type KoiPondOptions = {
   /** Master switch. */
@@ -32,14 +34,14 @@ export type KoiPondOptions = {
   duration: number;
   /** Overlay stacking: above page content, just below the whale shark (40) and the nav (50). */
   zIndex: number;
-  /** What summons the koi. "cat" = three taps on the FAQ floor cat; "manual" = only summonKoiPond(). */
+  /** What summons the koi. "cat" = three taps on the FAQ floor cat or its yarn ball; "manual" = only summonKoiPond(). */
   trigger: "cat" | "manual";
 };
 
 export const KOI_POND_OPTIONS: KoiPondOptions = {
   enabled: true,
-  count: 8,
-  varieties: ["kohaku", "ogon", "showa", "tancho", "orenji", "sanke", "asagi", "benigoi"],
+  count: 12,
+  varieties: ["kohaku", "ogon", "showa", "tancho", "orenji", "sanke", "asagi", "benigoi", "yamabuki", "hiutsuri", "kujaku", "kohaku"],
   size: 1,
   speed: 1,
   duration: 22,
@@ -83,6 +85,8 @@ const GOLD: Rgb = [250, 188, 30];
 const ORANGE: Rgb = [255, 122, 20];
 const BLUE: Rgb = [66, 112, 176];
 const CRIMSON: Rgb = [224, 42, 32];
+const YELLOW: Rgb = [255, 214, 40];
+const SLATE: Rgb = [92, 112, 140];
 
 /** A pattern patch in body space: s = 0..0.8 along the body, y = lateral in half-widths. */
 type Patch = { s: number; y: number; rs: number; ry: number; col: Rgb };
@@ -123,6 +127,19 @@ const VARIETY: Record<KoiVariety, VarietyDef> = {
     ],
   },
   benigoi: { base: CRIMSON, patches: () => [] },
+  yamabuki: { base: YELLOW, metal: true, patches: () => [] },
+  hiutsuri: {
+    base: SUMI,
+    patches: (r) => [0, 1, 2].map((i) => ({ s: 0.12 + i * 0.22 + r(i + 30) * 0.05, y: (r(i + 33) - 0.5) * 0.8, rs: 0.08 + r(i + 36) * 0.03, ry: 1.0 + r(i + 39) * 0.5, col: ORANGE })),
+  },
+  kujaku: {
+    base: WHITE,
+    metal: true,
+    patches: (r) => [
+      ...[0, 1, 2].map((i) => ({ s: 0.14 + i * 0.2 + r(i + 50) * 0.05, y: (r(i + 53) - 0.5) * 0.6, rs: 0.08, ry: 0.9, col: ORANGE })),
+      ...[0, 1, 2].map((i) => ({ s: 0.24 + i * 0.18 + r(i + 56) * 0.04, y: (r(i + 59) - 0.5) * 1.3, rs: 0.04, ry: 0.4, col: SLATE })),
+    ],
+  },
 };
 
 /* ─────────────────────────── one koi, rasterised ─────────────────────────── */
@@ -376,11 +393,12 @@ function startPond(o: KoiPondOptions, origin?: { x: number; y: number }): Pond {
 
   /* The school. */
   const start = origin ?? { x: vw / 2, y: vh / 2 };
-  const orbitBase = clamp(Math.min(vw, vh) * 0.2, 90, 200);
+  // A bigger school gets a bigger pond, so twelve koi have as much room as eight.
+  const orbitBase = clamp(Math.min(vw, vh) * 0.2 * Math.sqrt(Math.max(1, o.count) / 8), 90, 240);
   const pond = { x: start.x, y: start.y };
   const pondHome = () => ({
-    x: clamp(start.x + (vw / 2 - start.x) * 0.35, orbitBase + 30, Math.max(orbitBase + 30, vw - orbitBase - 30)),
-    y: clamp(start.y + (vh / 2 - start.y) * 0.35, orbitBase + 30, Math.max(orbitBase + 30, vh - orbitBase - 30)),
+    x: clamp(start.x + (vw / 2 - start.x) * 0.45, orbitBase + 30, Math.max(orbitBase + 30, vw - orbitBase - 30)),
+    y: clamp(start.y + (vh / 2 - start.y) * 0.45, orbitBase + 30, Math.max(orbitBase + 30, vh - orbitBase - 30)),
   });
   const salt = Math.floor(Math.random() * 1000);
   const majority = Math.random() < 0.5 ? 1 : -1;
