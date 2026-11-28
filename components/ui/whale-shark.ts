@@ -14,6 +14,7 @@
  *
  * Tune or disable everything in WHALE_SHARK_OPTIONS below.
  */
+import { setObstacles, type Obstacle } from "@/components/ui/creature-stage";
 
 export type WhaleSharkOptions = {
   /** Master switch. */
@@ -541,6 +542,26 @@ function startSwim(o: WhaleSharkOptions): Swim {
     ctx.globalAlpha = 1;
   };
 
+  /** Tell the other creatures where the sharks are, as circles along each body, so they give way. */
+  const BODY_S = [0.08, 0.25, 0.42, 0.6, 0.78];
+  const obstacles: Obstacle[] = Array.from({ length: BODY_S.length * (calf ? 2 : 1) }, () => ({ x: 0, y: 0, r: 0 }));
+  const publishBody = (hx: number, hy: number, calfX: number, calfY: number) => {
+    BODY_S.forEach((s, i) => {
+      const half = (topH(s) + botH(s)) / 2, mid = (botH(s) - topH(s)) / 2;
+      const a = obstacles[i];
+      a.x = hx - dir * s * L * cs;
+      a.y = hy + mid * cs;
+      a.r = (half + 1) * cs;
+      if (calf) {
+        const b = obstacles[i + BODY_S.length];
+        b.x = calfX - (dir * s * L * cs) / CALF_Q;
+        b.y = calfY + (mid * cs) / CALF_Q;
+        b.r = ((half + 1) * cs) / CALF_Q;
+      }
+    });
+    setObstacles("whale-shark", obstacles);
+  };
+
   const render = (dt: number) => {
     const ph = BEAT * t;
     const hx = headX(), hy = headY();
@@ -570,13 +591,15 @@ function startSwim(o: WhaleSharkOptions): Swim {
 
     // The calf keeps station below and behind the pectoral fin, drifting a little on its own
     // and beating its tail faster than its parent.
+    let calfX = 0, calfY = 0;
     if (calf) {
-      const cx = hx - dir * (29 + 2.2 * Math.sin(t * 0.55 + calfPh[0])) * cs;
-      const cy = hy + (18.5 + 1.6 * Math.sin(t * 0.8 + calfPh[1])) * cs;
+      calfX = hx - dir * (29 + 2.2 * Math.sin(t * 0.55 + calfPh[0])) * cs;
+      calfY = hy + (18.5 + 1.6 * Math.sin(t * 0.8 + calfPh[1])) * cs;
       const calfPitch = clamp(pitch + 0.03 * Math.cos(t * 0.8 + calfPh[1]), -0.07, 0.07);
-      drawCreature(calf, cx, cy, BEAT * 1.7 * t + 1.3, calfPitch);
+      drawCreature(calf, calfX, calfY, BEAT * 1.7 * t + 1.3, calfPitch);
     }
     drawCreature(adult, hx, hy, ph, pitch);
+    publishBody(hx, hy, calfX, calfY);
 
     if (elapsed < duration) {
       // Shed trail particles from the outer part of the adult's tail lobes.
@@ -650,6 +673,7 @@ function startSwim(o: WhaleSharkOptions): Swim {
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("resize", onResize);
     mq.removeEventListener("change", onMotion);
+    setObstacles("whale-shark", null);
     canvas.remove();
     sprites.clear();
     trail.length = bubbles.length = 0;
